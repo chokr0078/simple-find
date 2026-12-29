@@ -1,0 +1,10 @@
+id = SimpleFind
+name = 심플찾기 베이직
+name_en = Simple Find Basic
+repo = chokr0078/simple-find
+date = 2026-12-29
+built = SimpleFind.exe
+file = SimpleFind.exe
+file = LICENSE.txt
+file = THIRD-PARTY.txt
+file = README.txt 읽어 주세요.md
