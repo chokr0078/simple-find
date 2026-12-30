@@ -307,7 +307,7 @@ impl App {
         self.last = Instant::now();
         if self.unread { return self.show_unread() }
         let Some(q) = Query::new(&get_text(self.edit)) else {
-            self.hits.clear(); self.q = None; self.sel = 0; self.top = 0;
+            self.hits.clear(); self.snap = Default::default(); self.q = None; self.sel = 0; self.top = 0;
             self.clamp();
             return preview(true);
         };

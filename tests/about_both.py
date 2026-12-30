@@ -1,5 +1,5 @@
 """정보 창과 업데이트 시험을 두 판에 돌린다. 심플찾기가 켜져 있어도 섞이지 않게 보이지 않는 데스크톱에서 한다.
-    python <claude-skills>/tools/hidden_desktop/hidden_desktop.py --초 100 python -X utf8 tests/about_both.py 베이직|프로 <빈 폴더, 영문 경로>"""
+    python hidden_desktop.py --초 100 python -X utf8 tests/about_both.py 베이직|프로 <빈 폴더, 영문 경로>"""
 import pathlib, runpy, sys
 R = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(R / 'tools'))
 import make_release as rel, pack

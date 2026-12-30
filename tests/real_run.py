@@ -1,5 +1,5 @@
 """시험용 설정 없이 평소처럼 켜서 본다 — 두 번 켜면 창 하나, 새 버전으로 바꾸면 다시 켜짐, 모아 둔 자료는 그대로. 쓰던 심플찾기를 끄고 보이지 않는 데스크톱에서 한다.
-    python <claude-skills>/tools/hidden_desktop/hidden_desktop.py --초 60 python -X utf8 tests/real_run.py <빈 폴더>"""
+    python hidden_desktop.py --초 60 python -X utf8 tests/real_run.py <빈 폴더>"""
 import ctypes, os, pathlib, shutil, subprocess, sys, time
 from ctypes import wintypes as W
 R = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(R / 'tools')); import make_release as rel, pack

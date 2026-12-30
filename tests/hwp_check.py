@@ -1,6 +1,6 @@
 """우리가 뽑은 hwp·hwpx·docx 글을 다른 도구가 뽑은 것과 비교한다. 내용은 출력하지 않는다.   python -X utf8 tests/hwp_check.py <폴더> [개수]"""
 import os, pathlib, random, re, subprocess, sys, tempfile, time, unicodedata
-R = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(R.parent.parent / 'claude-skills/skills/hwp-tools/scripts'))
+R = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, os.environ['HWP_TOOLS'])      # 비교할 hwp 읽기 도구가 있는 폴더
 from hwp2txt import text_of
 fs = [os.path.join(d, n) for d, _, ns in os.walk(sys.argv[1]) for n in ns if n.lower().endswith(('.hwp', '.hwpx')) and not n.startswith('~$')]; random.seed(12); N = int(sys.argv[2]) if len(sys.argv) > 2 else 150
 x = [f for f in fs if f.lower().endswith('x')]; pick = random.sample([f for f in fs if not f.lower().endswith('x')], min(N, len(fs) - len(x))) + random.sample(x, min(40, len(x)))

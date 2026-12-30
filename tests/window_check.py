@@ -1,5 +1,5 @@
 """진짜 창 검사. 쓰는 사람의 문서는 쓰지 않고 시험 폴더를 만들어 쓴다.
-    python <claude-skills>/tools/hidden_desktop/hidden_desktop.py --초 90 python -X utf8 tests/window_check.py [사진 폴더]"""
+    python hidden_desktop.py --초 90 python -X utf8 tests/window_check.py [사진 폴더]"""
 import atexit, ctypes, os, pathlib, shutil, subprocess, sys, tempfile, time, zipfile
 from ctypes import wintypes as W
 from PIL import Image
@@ -62,9 +62,10 @@ for d in ('원고/가', '원고/나', '비밀', 'node_modules'): (N / d).mkdir(p
 pack(N / '셋째.docx', {'word/document.xml': '<w:document><w:body><w:p><w:r><w:t>적벽에서 조</w:t></w:r><w:r><w:t>조가 졌다</w:t></w:r></w:p></w:body></w:document>'})
 pack(N / '넷째.hwpx', {'Contents/section0.xml': '<hs:sec><hp:p><hp:run><hp:t>관도의 조조</hp:t></hp:run></hp:p></hs:sec>'})
 pack(N / '다섯째.xlsx', {'xl/sharedStrings.xml': '<sst><si><t>이름</t></si><si><t>조조</t></si></sst>'}); (N / '깨짐.docx').write_bytes(b'PK\3\4broken')
-if (S := R.parent / 'simple-hwp/res/웹소설 판형.hwp').exists(): shutil.copy(S, N / '빈 판형.hwp')
+HWP = os.environ.get('SIMPLE_FIND_HWP')      # 글이 없는 hwp 하나. 없으면 hwp 는 빼고 본다
+if HWP: shutil.copy(HWP, N / '빈 판형.hwp')
 a = App(f'root={N}', f'skip={N / "비밀"}'); until(lambda: not a.st()['busy'] and a.st()['docs'] > 5)
-s = a.st(); ok('문서 수 — 찾지 않을 폴더와 node_modules 는 뺌', s['docs'] == 8, s)
+s = a.st(); ok('문서 수 — 찾지 않을 폴더와 node_modules 는 뺌', s['docs'] == 7 + bool(HWP), s)
 s = a.find('조조'); ok('여섯 형식·글자 부호에서 찾음', s['hits'] == 6, s); shot(a.h, '1 찾기')
 s = a.find('말 조조'); ok('떨어진 낱말도 찾음', s['hits'] == 2, s)
 s = a.find('"말 조조"'); ok('큰따옴표는 그대로만', s['hits'] == 0, s)
@@ -109,7 +110,8 @@ D = T / '새로'; a = App(); ok('처음 켜도 창은 하나', tops(a) == ['Simp
 time.sleep(.5); s = a.st(); ok('누르기 전에는 아무것도 모으지 않음', s['docs'] == 0 and not s['busy'], s); shot(a.h, '5 처음')
 click(a, L); ok('디스크가 아닌 드라이브는 물음', until(lambda: win(a.p.pid, '#32770'), 3)); shot(win(a.p.pid, '#32770'), '6 물음'); answer(a, 2); ok('취소하면 켜지 않음', not item(a, L)[1] and saved('root') == [])
 click(a, L); answer(a, 1); ok('누르면 바로 모음', until(lambda: a.st()['docs'] > 0 and not a.st()['busy']) and item(a, L)[1] and saved('root') == [L + '\\'], (a.st(), saved('root'))); ok('모은 글에서 찾음', a.find('조조')['hits'] == 7, a.st()); shot(a.h, '6 켠 뒤')
-click(a, L); ok('끌 때는 묻지 않음', tops(a) == ['SimpleFindWindow'], tops(a)); ok('끄면 모은 글이 없어짐', until(lambda: a.st()['docs'] == 0) and not item(a, L)[1] and saved('root') == [], (a.st(), saved('root'))); a.close()
+click(a, L); ok('끌 때는 묻지 않음', tops(a) == ['SimpleFindWindow'], tops(a)); ok('끄면 모은 글이 없어짐', until(lambda: a.st()['docs'] == 0) and not item(a, L)[1] and saved('root') == [], (a.st(), saved('root')))
+ok('끄면 파일에도 남지 않음', until(lambda: not any('조조'.encode() in p.read_bytes() for p in D.glob('*.bin')) and len(list(D.glob('text-*.bin'))) == 1), [(p.name, p.stat().st_size) for p in D.glob('*.bin')]); a.close()
 a = App(f'root={L}\\', f'skip={L}\\비밀', f'root={N}'); s = a.find('조조'); until(lambda: a.st()['docs'] > 0 and not a.st()['busy']); v = bar(a); ok('폴더 수를 보임', '따로 찾을 폴더 1' in v and '찾지 않을 폴더 1' in v, list(v)[-2:]); n = a.st()['hits']
 click(a, '찾지 않을 폴더'); pickup(a, DOWN); shot(win(a.p.pid, '#32768'), '7 찾지 않을 폴더'); [(u.PostMessageW(a.h, 0x100, k, 0), time.sleep(.2)) for k in (ENTER,)]; ok('찾지 않을 폴더를 메뉴에서 뺌', until(lambda: a.st()['hits'] == n + 2) and saved('skip') == [], (n, a.st(), saved('skip')))
 click(a, '따로 찾을 폴더'); pickup(a, DOWN, ENTER); ok('따로 찾을 폴더를 메뉴에서 뺌', until(lambda: saved('root') == [L + '\\']) and '따로 찾을 폴더' in bar(a), saved('root'))

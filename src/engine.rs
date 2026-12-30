@@ -243,12 +243,13 @@ impl Worker<'_> {
         let turn = self.s.turn.load(SeqCst);
         let s = self.s;
         let halt = move || s.stop.load(Relaxed) || s.turn.load(Relaxed) != turn;
-        // 뺀 곳의 본문은 살피기 전에 먼저 버린다.
+        // 뺀 곳의 본문은 살피기 전에 먼저 버리고, 파일에서도 바로 지운다.
         let out: Vec<String> = self.store.docs.keys().filter(|k| !plan.has(k)).cloned().collect();
-        for k in &out { self.store.drop(k); self.dirty = true }
-        if !out.is_empty() { self.publish()? }
+        if !out.is_empty() { self.store.owe(); for k in &out { self.store.drop(k); } self.dirty = true; self.publish()? }
         { let mut p = lock(&s.progress); *p = Progress { busy: true, looking: true, bytes: p.bytes, rounds: p.rounds, ..Default::default() } }
         (s.notify)();
+        // 디스크가 꽉 차서 다시 쓰지 못하면 다음에 살필 때 다시 해 본다.
+        if self.store.owed && matches!(self.store.squeeze(&halt), Ok(true)) { self.publish()?; self.store.sweep() }
         let mut todo: Vec<(String, Vec<Found>)> = Vec::new();
         let mut roots = plan.roots.clone();
         roots.sort_by_key(|r| r.len());
@@ -279,7 +280,7 @@ impl Worker<'_> {
     fn settle(&mut self, end: bool) -> std::io::Result<()> {
         if self.dirty {
             self.publish()?;
-            if end && self.store.wasteful() { self.store.squeeze()?; self.publish()? } else { self.store.save()? }
+            if end && self.store.wasteful() { let s = self.s; self.store.squeeze(&|| s.stop.load(Relaxed))?; self.publish()?; self.store.sweep() } else { self.store.save()? }
             self.dirty = false;
             self.saved = Instant::now();
         }
@@ -336,11 +337,12 @@ fn work(s: &Arc<Shared>, dir: &Path) -> std::io::Result<()> {
         {
             let mut j = lock(&s.jobs);
             loop {
-                if s.stop.load(SeqCst) { drop(j); mark("일꾼이 봄"); eyes.clear(); mark("지켜보기"); if w.dirty { w.store.save()? } mark("저장"); return Ok(()) }
+                if s.stop.load(SeqCst) { drop(j); mark("일꾼이 봄"); eyes.clear(); mark("지켜보기"); if w.dirty { w.store.save()? } if w.store.old { *lock(&s.snap) = Default::default(); w.store.sweep() } mark("저장"); return Ok(()) }
                 // 저장이 끝나기를 잠깐 기다렸다가 한꺼번에 본다.
                 let quiet = j.last.is_none_or(|t| t.elapsed() > Duration::from_millis(700));
                 if j.plan.is_some() || j.full || !j.dirty.is_empty() && quiet { break }
-                let rest = Duration::from_millis(if j.dirty.is_empty() { 60_000 } else { 300 });
+                if w.store.old { w.store.sweep() }
+                let rest = Duration::from_millis(if !j.dirty.is_empty() { 300 } else if w.store.old { 1000 } else { 60_000 });
                 j = s.wake.wait_timeout(j, rest).unwrap_or_else(|e| e.into_inner()).0;
                 if w.dirty && j.dirty.is_empty() && w.saved.elapsed() > Duration::from_secs(60) { drop(j); w.settle(true)?; j = lock(&s.jobs) }
             }
